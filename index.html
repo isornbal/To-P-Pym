@@ -265,42 +265,12 @@
     tryNext();
   }
 
-  // Hand-traced contour for the embedded 736x1104 bouquet photo.
-  const PHOTO_OUTLINE = [
-    [0,165], [40,135], [152,66], [210,42], [255,20], [305,5],
-    [330,18], [390,0], [440,2], [462,16], [480,10], [510,38],
-    [700,95], [735,158], [736,520], [720,585], [700,650],
-    [680,690], [660,725], [630,790], [625,850], [615,900],
-    [650,975], [645,1025], [615,1104], [0,1104], [0,800],
-    [35,780], [85,755], [145,735], [190,713],
-    [235,715], [280,735], [325,765], [355,795], [360,820],
-    [340,835], [305,815], [280,785], [255,750], [250,690],
-    [175,650], [100,610],
-    [25,575], [0,550],
-  ];
-
-  function removePhotoBackground(img) {
+  function removePhotoBackground() {
     const width = src.width;
     const height = src.height;
     const count = width * height;
     const image = sctx.getImageData(0, 0, width, height);
     const pixels = image.data;
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = width;
-    maskCanvas.height = height;
-    const maskCtx = maskCanvas.getContext('2d');
-    maskCtx.fillStyle = '#fff';
-    maskCtx.beginPath();
-    const scaleX = width / img.width;
-    const scaleY = height / img.height;
-    maskCtx.moveTo(PHOTO_OUTLINE[0][0] * scaleX, PHOTO_OUTLINE[0][1] * scaleY);
-    for (const [x, y] of PHOTO_OUTLINE.slice(1)) {
-      maskCtx.lineTo(x * scaleX, y * scaleY);
-    }
-    maskCtx.closePath();
-    maskCtx.fill();
-    const maskPixels = maskCtx.getImageData(0, 0, width, height).data;
-
     const background = new Uint8Array(count);
     const queue = new Int32Array(count);
     let head = 0;
@@ -312,10 +282,30 @@
       const g = pixels[offset + 1];
       const b = pixels[offset + 2];
       const brightness = (r + g + b) / 3;
-      if (
+      const x = index % width;
+      const y = (index - x) / width;
+      const isNeutralBackground =
         Math.max(r, g, b) - Math.min(r, g, b) < 34 &&
         brightness > 20 &&
-        brightness < 205
+        brightness < 205;
+      const isUpperLeftYellowBackground =
+        x < width * 0.3 &&
+        y < height * 0.25 &&
+        r - g > 24 &&
+        g - b > 20 &&
+        brightness > 80 &&
+        brightness < 235;
+      const isLowerRightBackground =
+        x > width * 0.86 &&
+        y > height * 0.7 &&
+        y < height * 0.9 &&
+        Math.max(r, g, b) - Math.min(r, g, b) < 60 &&
+        brightness > 20 &&
+        brightness < 160;
+      if (
+        isNeutralBackground ||
+        isUpperLeftYellowBackground ||
+        isLowerRightBackground
       ) {
         background[index] = 1;
         queue[tail++] = index;
@@ -344,11 +334,6 @@
       const offset = i * 4;
       if (background[i]) {
         pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = pixels[offset + 3] = 0;
-        continue;
-      }
-      pixels[offset + 3] = Math.min(pixels[offset + 3], maskPixels[offset + 3]);
-      if (!pixels[offset + 3]) {
-        pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = 0;
       }
     }
     sctx.putImageData(image, 0, 0);
@@ -378,7 +363,7 @@
     sctx.filter = 'saturate(1.3) contrast(1.15) brightness(1.05)';
     sctx.drawImage(img, dx, dy, dw, dh);
     sctx.filter = 'none';
-    removePhotoBackground(img);
+    removePhotoBackground();
 
     // Fade bottom to black for smooth transition into caption area
     const fade = sctx.createLinearGradient(0, src.height * 0.78, 0, src.height);
@@ -501,25 +486,19 @@
         const vb = Math.max(0, Math.min(255, b + (Math.random() - 0.5) * 10));
         const color = `rgb(${vr|0},${vg|0},${vb|0})`;
 
-        const revealHandOrPaper =
-          y > src.height * 0.56 &&
-          (cls === 'paper' || (x < src.width * 0.48 && isSkin(r, g, b)));
-        const phase = revealHandOrPaper ? 0 : 1;
         const dxp = x - bouquetCx;
         const dyp = y - bouquetCy;
         const dist = Math.sqrt(dxp * dxp + dyp * dyp);
-        const order = phase === 0
-          ? src.height - y + Math.random() * 60
-          : dist * 0.8 + Math.random() * 60;
+        const order = dist * 0.8 + Math.random() * 60;
 
         points.push({
           x: x,
           y: y,
-          char, color, fontSize, phase, order
+          char, color, fontSize, order
         });
       }
     }
-    points.sort((a, b) => a.phase - b.phase || a.order - b.order);
+    points.sort((a, b) => a.order - b.order);
   }
 
   function drawProceduralFallback() {
