@@ -123,6 +123,9 @@
 </style>
 </head>
 <body>
+  <audio id="bgMusic" preload="auto">
+    <source src="music.mp3" type="audio/mpeg">
+  </audio>
   <div id="art">
     <canvas id="canvas"></canvas>
     <div id="loading">loading bouquet...</div>
@@ -130,7 +133,8 @@
       <span id="caption"></span>
     </div>
     <div id="ctrl">
-      <button id="restart">play again</button>
+      <button id="music-control" type="button" hidden>play music</button>
+      <button id="restart" type="button">play again</button>
     </div>
   </div>
   <div id="code-wrap">
@@ -143,9 +147,34 @@
   const codeEl = document.getElementById('code');
   const captionEl = document.getElementById('caption');
   const ctrlEl = document.getElementById('ctrl');
+  const musicEl = document.getElementById('bgMusic');
+  const musicBtn = document.getElementById('music-control');
   const restartBtn = document.getElementById('restart');
   const loadingEl = document.getElementById('loading');
   const art = document.getElementById('art');
+
+  function playMusicFromStart() {
+    musicEl.currentTime = 44;
+    musicEl.play().then(() => {
+      musicBtn.hidden = true;
+    }).catch(() => {
+      musicBtn.hidden = false;
+      ctrlEl.style.opacity = '1';
+    });
+  }
+
+  if (musicEl.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    playMusicFromStart();
+  } else {
+    musicEl.addEventListener('loadedmetadata', playMusicFromStart, { once: true });
+  }
+  musicEl.addEventListener('error', () => {
+    musicBtn.textContent = 'music unavailable';
+    musicBtn.disabled = true;
+    musicBtn.hidden = false;
+    ctrlEl.style.opacity = '1';
+  });
+  musicBtn.addEventListener('click', playMusicFromStart);
 
   const src = document.createElement('canvas');
   const sctx = src.getContext('2d');
