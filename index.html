@@ -110,23 +110,37 @@
     -webkit-backdrop-filter: blur(10px);
   }
   #ctrl button:active { background: rgba(255, 107, 157, 0.3); }
-  #music-prompt {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    z-index: 10;
-    background: rgba(255, 107, 157, 0.12);
-    border: 1px solid rgba(255, 107, 157, 0.45);
-    color: #ff9fc7;
-    padding: 7px 14px;
-    border-radius: 20px;
-    font-size: 11px;
-    cursor: pointer;
-    font-family: sans-serif;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+  #open-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
-  #music-prompt[hidden] { display: none; }
+  #open-screen[hidden] { display: none; }
+  #open-button {
+    border: 1px solid rgba(255, 107, 157, 0.9);
+    background: rgba(255, 107, 157, 0.12);
+    color: #ffc8dd;
+    padding: 18px 44px;
+    font: 14px sans-serif;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    box-shadow: 0 0 30px rgba(255, 107, 157, 0.25), inset 0 0 20px rgba(255, 107, 157, 0.08);
+  }
+  #open-hint {
+    color: #ff9fc7;
+    font: 12px sans-serif;
+    letter-spacing: 0.04em;
+    text-align: center;
+    margin: 0 20px;
+  }
   #loading {
     position: absolute;
     top: 50%;
@@ -140,11 +154,14 @@
 </style>
 </head>
 <body>
-  <audio id="music" preload="auto" src="assets/heal-jai-hook.mp3"></audio>
+  <audio id="music" preload="metadata" src="assets/heal-jai.mp3"></audio>
+  <div id="open-screen">
+    <button id="open-button" type="button">OPEN</button>
+    <p id="open-hint">แตะเพื่อเปิดและเล่นเพลง</p>
+  </div>
   <div id="art">
     <canvas id="canvas"></canvas>
     <div id="loading">loading bouquet...</div>
-    <button id="music-prompt" type="button" hidden>แตะเพื่อเปิดเพลง</button>
     <div id="caption-wrap">
       <span id="caption"></span>
     </div>
@@ -165,25 +182,41 @@
   const restartBtn = document.getElementById('restart');
   const loadingEl = document.getElementById('loading');
   const musicEl = document.getElementById('music');
-  const musicPromptEl = document.getElementById('music-prompt');
+  const openScreenEl = document.getElementById('open-screen');
+  const openButtonEl = document.getElementById('open-button');
+  const openHintEl = document.getElementById('open-hint');
   const art = document.getElementById('art');
+  const MUSIC_START_SECONDS = 44;
 
-  function showMusicPrompt(message = 'แตะเพื่อเปิดเพลง') {
-    musicPromptEl.textContent = message;
-    musicPromptEl.hidden = false;
+  function showOpenPrompt(message = 'แตะเพื่อเปิดและเล่นเพลง') {
+    openHintEl.textContent = message;
+    openScreenEl.hidden = false;
   }
 
-  function playMusic() {
-    musicEl.play().then(() => {
-      musicPromptEl.hidden = true;
+  function playMusicFromHook() {
+    const seekToHook = () => {
+      if (musicEl.duration > MUSIC_START_SECONDS) {
+        musicEl.currentTime = MUSIC_START_SECONDS;
+      }
+    };
+    if (musicEl.readyState < HTMLMediaElement.HAVE_METADATA) {
+      musicEl.addEventListener('loadedmetadata', seekToHook, { once: true });
+    }
+
+    const playback = musicEl.play();
+    if (musicEl.readyState >= HTMLMediaElement.HAVE_METADATA) seekToHook();
+    playback.then(() => {
+      openScreenEl.hidden = true;
     }).catch(() => {
-      showMusicPrompt();
+      showOpenPrompt('เล่นเพลงไม่สำเร็จ ลองแตะ OPEN อีกครั้ง');
     });
   }
 
-  musicEl.addEventListener('loadedmetadata', playMusic, { once: true });
-  musicEl.addEventListener('error', () => showMusicPrompt('โหลดเพลงไม่สำเร็จ'));
-  musicPromptEl.addEventListener('click', playMusic);
+  musicEl.addEventListener('error', () => showOpenPrompt('โหลดเพลงไม่สำเร็จ กรุณารีเฟรชแล้วลองใหม่'));
+  openButtonEl.addEventListener('click', () => {
+    start();
+    playMusicFromHook();
+  });
 
   const src = document.createElement('canvas');
   const sctx = src.getContext('2d');
@@ -611,17 +644,13 @@
     });
   }
 
-  restartBtn.addEventListener('click', () => {
-    start();
-    playMusic();
-  });
+  restartBtn.addEventListener('click', start);
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (done) start(); }, 300);
   });
 
-  start();
 })();
 </script>
 </body>
