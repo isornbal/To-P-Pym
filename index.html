@@ -134,13 +134,6 @@
     cursor: pointer;
     box-shadow: 0 0 30px rgba(255, 107, 157, 0.25), inset 0 0 20px rgba(255, 107, 157, 0.08);
   }
-  #open-hint {
-    color: #ff9fc7;
-    font: 12px sans-serif;
-    letter-spacing: 0.04em;
-    text-align: center;
-    margin: 0 20px;
-  }
   #loading {
     position: absolute;
     top: 50%;
@@ -156,12 +149,11 @@
 <body>
   <audio id="music" preload="metadata" src="assets/heal-jai.mp3"></audio>
   <div id="open-screen">
-    <button id="open-button" type="button">OPEN</button>
-    <p id="open-hint">แตะเพื่อเปิดและเล่นเพลง</p>
+    <button id="open-button" type="button">Enter here kub&gt;&lt;</button>
   </div>
   <div id="art">
     <canvas id="canvas"></canvas>
-    <div id="loading">loading portrait...</div>
+    <div id="loading">loading bouquet...</div>
     <div id="caption-wrap">
       <span id="caption"></span>
     </div>
@@ -184,27 +176,32 @@
   const musicEl = document.getElementById('music');
   const openScreenEl = document.getElementById('open-screen');
   const openButtonEl = document.getElementById('open-button');
-  const openHintEl = document.getElementById('open-hint');
   const art = document.getElementById('art');
   const MUSIC_START_SECONDS = 44;
+  const OPEN_BUTTON_LABEL = 'Enter here kub><';
 
   function showOpenPrompt(message = 'แตะเพื่อเปิดและเล่นเพลง') {
-    openHintEl.textContent = message;
+    openButtonEl.textContent = message;
     openScreenEl.hidden = false;
   }
 
   function playMusicFromHook() {
     const seekToHook = () => {
-      if (musicEl.duration > MUSIC_START_SECONDS) {
-        musicEl.currentTime = MUSIC_START_SECONDS;
+      if (!Number.isFinite(musicEl.duration) || musicEl.duration <= MUSIC_START_SECONDS) {
+        showOpenPrompt('เพลงสั้นเกินไปสำหรับเริ่มที่ 0:44');
+        return false;
       }
+      musicEl.currentTime = MUSIC_START_SECONDS;
+      return true;
     };
+
     if (musicEl.readyState < HTMLMediaElement.HAVE_METADATA) {
       musicEl.addEventListener('loadedmetadata', seekToHook, { once: true });
+    } else if (!seekToHook()) {
+      return;
     }
 
     const playback = musicEl.play();
-    if (musicEl.readyState >= HTMLMediaElement.HAVE_METADATA) seekToHook();
     playback.then(() => {
       openScreenEl.hidden = true;
     }).catch(() => {
@@ -214,22 +211,24 @@
 
   musicEl.addEventListener('error', () => showOpenPrompt('โหลดเพลงไม่สำเร็จ กรุณารีเฟรชแล้วลองใหม่'));
   openButtonEl.addEventListener('click', () => {
-    start();
+    openButtonEl.textContent = OPEN_BUTTON_LABEL;
     playMusicFromHook();
+    start();
   });
 
   const src = document.createElement('canvas');
   const sctx = src.getContext('2d');
 
   let W, H, dpr;
-  let imageCx, imageCy;
+  let bouquetCx, bouquetCy;
+  let bouquetTop, bouquetBot, bouquetLeft, bouquetRight;
   let sourceImage = null;
 
   function sizeCanvas() {
     const rect = art.getBoundingClientRect();
     const maxW = Math.min(rect.width * 0.95, 460);
     const maxH = Math.min(rect.height * 0.95, 680);
-    const aspect = 2 / 3;
+    const aspect = 3 / 4;
     let cw = maxW;
     let ch = cw / aspect;
     if (ch > maxH) { ch = maxH; cw = ch * aspect; }
@@ -246,9 +245,9 @@
     src.height = Math.floor(ch);
   }
 
-  // Use the portrait cutout uploaded by the user
+  // Use the bouquet photo uploaded by the user
   const IMAGE_URLS = [
-    'assets/person-cutout.png'
+    'assets/bouquet.jpeg'
   ];
 
   function loadImage(urls, onDone) {
@@ -288,8 +287,18 @@
     sctx.filter = 'saturate(1.3) contrast(1.15) brightness(1.05)';
     sctx.drawImage(img, dx, dy, dw, dh);
     sctx.filter = 'none';
-    imageCx = src.width / 2;
-    imageCy = src.height * 0.4;
+    const fade = sctx.createLinearGradient(0, src.height * 0.65, 0, src.height);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    sctx.fillStyle = fade;
+    sctx.fillRect(0, src.height * 0.65, src.width, src.height * 0.35);
+
+    bouquetCx = src.width / 2;
+    bouquetCy = src.height * 0.4;
+    bouquetTop = dy;
+    bouquetBot = dy + dh;
+    bouquetLeft = dx;
+    bouquetRight = dx + dw;
   }
 
   // ============= SAMPLE TO ASCII (all "pym") =============
@@ -398,8 +407,8 @@
         const vb = Math.max(0, Math.min(255, b + (Math.random() - 0.5) * 10));
         const color = `rgb(${vr|0},${vg|0},${vb|0})`;
 
-        const dxp = x - imageCx;
-        const dyp = y - imageCy;
+        const dxp = x - bouquetCx;
+        const dyp = y - bouquetCy;
         const dist = Math.sqrt(dxp * dxp + dyp * dyp);
         const order = dist * 0.8 + Math.random() * 60;
 
@@ -418,7 +427,7 @@
     sctx.fillRect(0, 0, src.width, src.height);
     const cx = W / 2;
     const cy = H * 0.3;
-    imageCx = cx; imageCy = cy;
+    bouquetCx = cx; bouquetCy = cy;
     const u = Math.min(W, H) * 0.1;
     // Simple pink ovals
     const colors = ['#ff6a95', '#ffa0c0', '#ff7085'];
@@ -461,7 +470,7 @@
     [['cm','// Load real bouquet photo & draw to source canvas']],
     [['kw','const'], ['', ' img = '], ['kw','new'], ['', ' Image();']],
     [['','img.crossOrigin = '], ['str','"anonymous"'], ['',';']],
-    [['','img.src = '], ['str','"embedded bouquet photo"'], ['',';']],
+    [['','img.src = '], ['str','"assets/bouquet.jpeg"'], ['',';']],
     [['','img.onload = () => {']],
     [['','  sctx.drawImage(img, dx, dy, dw, dh);']],
     [['','  samplePoints();']],
