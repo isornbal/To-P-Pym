@@ -110,6 +110,23 @@
     -webkit-backdrop-filter: blur(10px);
   }
   #ctrl button:active { background: rgba(255, 107, 157, 0.3); }
+  #music-prompt {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    background: rgba(255, 107, 157, 0.12);
+    border: 1px solid rgba(255, 107, 157, 0.45);
+    color: #ff9fc7;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: sans-serif;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #music-prompt[hidden] { display: none; }
   #loading {
     position: absolute;
     top: 50%;
@@ -123,9 +140,11 @@
 </style>
 </head>
 <body>
+  <audio id="music" preload="auto" src="assets/heal-jai.mp3"></audio>
   <div id="art">
     <canvas id="canvas"></canvas>
     <div id="loading">loading bouquet...</div>
+    <button id="music-prompt" type="button" hidden>แตะเพื่อเปิดเพลง</button>
     <div id="caption-wrap">
       <span id="caption"></span>
     </div>
@@ -145,7 +164,37 @@
   const ctrlEl = document.getElementById('ctrl');
   const restartBtn = document.getElementById('restart');
   const loadingEl = document.getElementById('loading');
+  const musicEl = document.getElementById('music');
+  const musicPromptEl = document.getElementById('music-prompt');
   const art = document.getElementById('art');
+  const MUSIC_START_SECONDS = 44;
+
+  function showMusicPrompt(message = 'แตะเพื่อเปิดเพลง') {
+    musicPromptEl.textContent = message;
+    musicPromptEl.hidden = false;
+  }
+
+  function playMusicFromHook() {
+    if (musicEl.readyState < HTMLMediaElement.HAVE_METADATA) {
+      musicEl.addEventListener('loadedmetadata', playMusicFromHook, { once: true });
+      return;
+    }
+    if (musicEl.duration <= MUSIC_START_SECONDS) {
+      showMusicPrompt('เพลงสั้นเกินไปสำหรับเริ่มที่ 0:44');
+      return;
+    }
+
+    musicEl.currentTime = MUSIC_START_SECONDS;
+    musicEl.play().then(() => {
+      musicPromptEl.hidden = true;
+    }).catch(() => {
+      showMusicPrompt();
+    });
+  }
+
+  musicEl.addEventListener('loadedmetadata', playMusicFromHook, { once: true });
+  musicEl.addEventListener('error', () => showMusicPrompt('โหลดเพลงไม่สำเร็จ'));
+  musicPromptEl.addEventListener('click', playMusicFromHook);
 
   const src = document.createElement('canvas');
   const sctx = src.getContext('2d');
@@ -573,7 +622,10 @@
     });
   }
 
-  restartBtn.addEventListener('click', start);
+  restartBtn.addEventListener('click', () => {
+    start();
+    playMusicFromHook();
+  });
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
