@@ -115,10 +115,8 @@
     inset: 0;
     z-index: 20;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
     background: rgba(0, 0, 0, 0.78);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -128,9 +126,9 @@
     border: 1px solid rgba(255, 107, 157, 0.9);
     background: rgba(255, 107, 157, 0.12);
     color: #ffc8dd;
-    padding: 18px 44px;
+    padding: 18px 28px;
     font: 14px sans-serif;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.08em;
     cursor: pointer;
     box-shadow: 0 0 30px rgba(255, 107, 157, 0.25), inset 0 0 20px rgba(255, 107, 157, 0.08);
   }
@@ -180,40 +178,35 @@
   const MUSIC_START_SECONDS = 44;
   const OPEN_BUTTON_LABEL = 'Enter here kub><';
 
-  function showOpenPrompt(message = 'แตะเพื่อเปิดและเล่นเพลง') {
+  function showOpenPrompt(message) {
     openButtonEl.textContent = message;
     openScreenEl.hidden = false;
   }
 
   function playMusicFromHook() {
     const seekToHook = () => {
-      if (!Number.isFinite(musicEl.duration) || musicEl.duration <= MUSIC_START_SECONDS) {
-        showOpenPrompt('เพลงสั้นเกินไปสำหรับเริ่มที่ 0:44');
-        return false;
+      if (musicEl.duration > MUSIC_START_SECONDS) {
+        musicEl.currentTime = MUSIC_START_SECONDS;
       }
-      musicEl.currentTime = MUSIC_START_SECONDS;
-      return true;
     };
-
     if (musicEl.readyState < HTMLMediaElement.HAVE_METADATA) {
       musicEl.addEventListener('loadedmetadata', seekToHook, { once: true });
-    } else if (!seekToHook()) {
-      return;
     }
 
     const playback = musicEl.play();
+    if (musicEl.readyState >= HTMLMediaElement.HAVE_METADATA) seekToHook();
     playback.then(() => {
       openScreenEl.hidden = true;
     }).catch(() => {
-      showOpenPrompt('เล่นเพลงไม่สำเร็จ ลองแตะ OPEN อีกครั้ง');
+      showOpenPrompt('เล่นเพลงไม่สำเร็จ ลองแตะอีกครั้ง');
     });
   }
 
   musicEl.addEventListener('error', () => showOpenPrompt('โหลดเพลงไม่สำเร็จ กรุณารีเฟรชแล้วลองใหม่'));
   openButtonEl.addEventListener('click', () => {
     openButtonEl.textContent = OPEN_BUTTON_LABEL;
-    playMusicFromHook();
     start();
+    playMusicFromHook();
   });
 
   const src = document.createElement('canvas');
@@ -245,9 +238,9 @@
     src.height = Math.floor(ch);
   }
 
-  // Use the bouquet photo uploaded by the user
+  // Use real bouquet photo uploaded by user
   const IMAGE_URLS = [
-    'assets/bouquet.jpeg'
+    'images/bouquet.png',  // Claude bouquet image
   ];
 
   function loadImage(urls, onDone) {
@@ -287,6 +280,8 @@
     sctx.filter = 'saturate(1.3) contrast(1.15) brightness(1.05)';
     sctx.drawImage(img, dx, dy, dw, dh);
     sctx.filter = 'none';
+
+    // Fade bottom to black for smooth transition into caption area
     const fade = sctx.createLinearGradient(0, src.height * 0.65, 0, src.height);
     fade.addColorStop(0, 'rgba(0,0,0,0)');
     fade.addColorStop(1, 'rgba(0,0,0,1)');
@@ -304,19 +299,19 @@
   // ============= SAMPLE TO ASCII (all "pym") =============
 
   const CHARS_BY_CLASS = {
-    petal_light:  ['pym', 'pym', 'pym', 'mypym', 'pym()'],
+    petal_light:  ['pym', 'pym', 'pym', 'pym()'],
     petal_mid:    ['pym', 'pym', 'pym[]', 'pym()'],
-    petal_dark:   ['pym', "P'pym", 'pym{}'],
-    petal_deep:   ['pym', 'pym{}', "P'pym"],
-    leaf_light:   ['pym', 'pym~', '~pym'],
-    leaf_dark:    ['pym', 'pym{}', '::'],
-    blue:         ['pym', 'pym{}', 'pym*'],
-    purple:       ['pym', 'pym*', 'pym{}'],
-    paper:        ['pym', 'pym[]', '--'],
-    paper_dark:   ['pym', 'pym{}', '::'],
-    ribbon:       ['pym', 'pym~', 'pym~~'],
-    white:        ['pym', '*', '.', '+'],
-    yellow:       ['pym', 'pym*', '*'],
+    petal_dark:   ['pym', 'pym{}', 'pym[]'],
+    petal_deep:   ['pym', 'pym{}'],
+    leaf_light:   ['pym', 'pym'],
+    leaf_dark:    ['pym', 'pym{}'],
+    blue:         ['pym', 'pym{}'],
+    purple:       ['pym', 'pym{}'],
+    paper:        ['pym', 'pym[]'],
+    paper_dark:   ['pym', 'pym{}'],
+    ribbon:       ['pym', 'pym'],
+    white:        ['pym', 'pym.'],
+    yellow:       ['pym', 'pym()'],
   };
 
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -333,19 +328,7 @@
     
     if (r > 235 && g > 230 && b > 225) return 'white';
     if (r > 200 && g > 160 && b < 130) return 'yellow';
-
-    // Wrapping paper: include warm ivory and blush tones. The original
-    // threshold was too narrow, so pale pink paper on the right could be
-    // mistaken for rose petals and lose its continuous paper-like texture.
-    const lowChroma = Math.max(r, g, b) - Math.min(r, g, b);
-    if (
-      bright > 165 &&
-      r >= g && g >= b &&
-      lowChroma < 82 &&
-      pinkness < 48 &&
-      (r - g) < 58 &&
-      (g - b) < 58
-    ) return 'paper';
+    if (bright > 180 && pinkness < 25 && Math.abs(r - g) < 25 && Math.abs(g - b) < 35 && r >= g && g >= b) return 'paper';
     if (b > r + 15 && b > g + 5) return 'blue';
     if (g > r && g > b - 10) {
       if (g > 110 && bright > 90) return 'leaf_light';
@@ -364,14 +347,14 @@
 
   function sizeForClass(cls) {
     switch(cls) {
-      case 'white': case 'yellow': return 3;
-      case 'blue': case 'purple': return 3.2;
-      case 'petal_light': case 'petal_mid': return 3.2;
-      case 'petal_dark': case 'petal_deep': return 3;
-      case 'leaf_light': case 'leaf_dark': return 3;
-      case 'paper': case 'paper_dark': return 3;
-      case 'ribbon': return 3.2;
-      default: return 3.2;
+      case 'white': case 'yellow': return 4;
+      case 'blue': case 'purple': return 4.2;
+      case 'petal_light': case 'petal_mid': return 4.2;
+      case 'petal_dark': case 'petal_deep': return 4;
+      case 'leaf_light': case 'leaf_dark': return 4;
+      case 'paper': case 'paper_dark': return 4;
+      case 'ribbon': return 4.2;
+      default: return 4.2;
     }
   }
 
@@ -396,7 +379,7 @@
         const g = data[idx + 1];
         const b = data[idx + 2];
         const bright = (r + g + b) / 3;
-        if (data[idx + 3] < 128 || bright < 20) continue;
+        if (bright < 8) continue;
 
         const cls = classify(r, g, b);
         const char = pick(CHARS_BY_CLASS[cls]);
@@ -407,6 +390,7 @@
         const vb = Math.max(0, Math.min(255, b + (Math.random() - 0.5) * 10));
         const color = `rgb(${vr|0},${vg|0},${vb|0})`;
 
+        // Original reveal: center-outward with noise
         const dxp = x - bouquetCx;
         const dyp = y - bouquetCy;
         const dist = Math.sqrt(dxp * dxp + dyp * dyp);
@@ -470,7 +454,7 @@
     [['cm','// Load real bouquet photo & draw to source canvas']],
     [['kw','const'], ['', ' img = '], ['kw','new'], ['', ' Image();']],
     [['','img.crossOrigin = '], ['str','"anonymous"'], ['',';']],
-    [['','img.src = '], ['str','"assets/bouquet.jpeg"'], ['',';']],
+    [['','img.src = '], ['str','"images/bouquet.png"'], ['',';']],
     [['','img.onload = () => {']],
     [['','  sctx.drawImage(img, dx, dy, dw, dh);']],
     [['','  samplePoints();']],
@@ -564,7 +548,7 @@
   function animate() {
     if (done) return;
 
-    const batch = Math.max(20, Math.floor(points.length / 450));
+    const batch = Math.max(40, Math.floor(points.length / 300));
 
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -581,24 +565,19 @@
       revealed++;
     }
 
+    codeTimer++;
+    const codeSpeed = Math.max(2, Math.floor((points.length - revealed) / 90));
+    if (codeTimer >= codeSpeed && codeIdx < SOURCE.length - 1) {
+      codeIdx++;
+      codeTimer = 0;
+      renderCode();
+    }
+
     if (revealed < points.length) {
       requestAnimationFrame(animate);
-      return;
-    }
-
-    if (codeIdx < SOURCE.length - 1) {
-      codeTimer++;
-      if (codeTimer >= 2) {
-        codeIdx++;
-        codeTimer = 0;
-        renderCode();
-      }
-      requestAnimationFrame(animate);
-      return;
-    }
-
-    if (!done) {
+    } else {
       done = true;
+      while (codeIdx < SOURCE.length - 1) codeIdx++;
       renderCode();
       setTimeout(() => {
         typewriterCaption();
@@ -615,7 +594,7 @@
     ctrlEl.style.opacity = '0';
     codeEl.innerHTML = '';
     revealed = 0;
-    codeIdx = -1;
+    codeIdx = 0;
     codeTimer = 0;
     done = false;
     loadingEl.style.display = 'block';
@@ -623,6 +602,7 @@
     const begin = () => {
       loadingEl.style.display = 'none';
       samplePoints();
+      renderCode();
       animate();
     };
 
