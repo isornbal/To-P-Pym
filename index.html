@@ -140,7 +140,7 @@
 </style>
 </head>
 <body>
-  <audio id="music" preload="auto" src="assets/heal-jai.mp3"></audio>
+  <audio id="music" preload="auto" src="assets/heal-jai-hook.mp3"></audio>
   <div id="art">
     <canvas id="canvas"></canvas>
     <div id="loading">loading bouquet...</div>
@@ -167,24 +167,13 @@
   const musicEl = document.getElementById('music');
   const musicPromptEl = document.getElementById('music-prompt');
   const art = document.getElementById('art');
-  const MUSIC_START_SECONDS = 44;
 
   function showMusicPrompt(message = 'แตะเพื่อเปิดเพลง') {
     musicPromptEl.textContent = message;
     musicPromptEl.hidden = false;
   }
 
-  function playMusicFromHook() {
-    if (musicEl.readyState < HTMLMediaElement.HAVE_METADATA) {
-      musicEl.addEventListener('loadedmetadata', playMusicFromHook, { once: true });
-      return;
-    }
-    if (musicEl.duration <= MUSIC_START_SECONDS) {
-      showMusicPrompt('เพลงสั้นเกินไปสำหรับเริ่มที่ 0:44');
-      return;
-    }
-
-    musicEl.currentTime = MUSIC_START_SECONDS;
+  function playMusic() {
     musicEl.play().then(() => {
       musicPromptEl.hidden = true;
     }).catch(() => {
@@ -192,9 +181,9 @@
     });
   }
 
-  musicEl.addEventListener('loadedmetadata', playMusicFromHook, { once: true });
+  musicEl.addEventListener('loadedmetadata', playMusic, { once: true });
   musicEl.addEventListener('error', () => showMusicPrompt('โหลดเพลงไม่สำเร็จ'));
-  musicPromptEl.addEventListener('click', playMusicFromHook);
+  musicPromptEl.addEventListener('click', playMusic);
 
   const src = document.createElement('canvas');
   const sctx = src.getContext('2d');
@@ -624,7 +613,7 @@
 
   restartBtn.addEventListener('click', () => {
     start();
-    playMusicFromHook();
+    playMusic();
   });
   let resizeTimer;
   window.addEventListener('resize', () => {
